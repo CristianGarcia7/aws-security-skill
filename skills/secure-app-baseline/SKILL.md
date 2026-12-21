@@ -4,7 +4,7 @@ description: "Trigger: new backend project, NestJS/Express API, .env secrets, AW
 license: Apache-2.0
 metadata:
   author: "cristian.garcia"
-  version: "1.1"
+  version: "1.2"
 ---
 
 ## Activation Contract
