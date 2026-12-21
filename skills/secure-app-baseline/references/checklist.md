@@ -31,6 +31,9 @@ AWS service integration.
 - [ ] `simulate-principal-policy` run against the role's actual usage.
 - [ ] IMDSv2 required (`HttpTokens=required`, hop limit 1, or 2 with
       justification).
+- [ ] Role changes made through a stack update use a change set with no
+      `Replacement: True`; an SSM-resolved AMI is pinned
+      (`references/iam-least-privilege.md`).
 
 ## Network
 

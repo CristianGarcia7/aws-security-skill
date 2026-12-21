@@ -139,6 +139,43 @@ Confirm every action the workload needs returns `allowed` and every action
 it should not have (other buckets, `iam:*`, `bedrock:*` unless scoped)
 returns `implicitDeny` or `explicitDeny`.
 
+## Changing a role that a stack owns
+
+When the instance role lives in the same CloudFormation stack as the
+instance, a permission change is a stack update, and that update can replace
+the instance.
+
+- **AMI from SSM.** A parameter of type
+  `AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>` (for example
+  `/aws/service/canonical/ubuntu/server/24.04/stable/current/.../ami-id`)
+  resolves to the newest image on every update, even with
+  `UsePreviousValue`. If a newer AMI exists, the instance is replaced and its
+  disk is lost. Add an optional pinned AMI parameter and use it when set:
+
+  ```yaml
+  Parameters:
+    PinnedAmiId:
+      Type: String
+      Default: ''
+      AllowedPattern: '(ami-[0-9a-f]{8,17})?'
+  Conditions:
+    HasPinnedAmi: !Not [!Equals [!Ref PinnedAmiId, '']]
+  # Instance:
+  #   ImageId: !If [HasPinnedAmi, !Ref PinnedAmiId, !Ref ImageParameter]
+  ```
+
+  On every update, pass the running instance's `ImageId` as `PinnedAmiId`.
+- **Always a change set.** Create it, read
+  `Changes[].ResourceChange.[Action,LogicalResourceId,Replacement]`, and
+  execute it only when no resource shows `Replacement: True`. Delete it
+  otherwise.
+- **Deny-all-S3 guardrail.** A role with `Deny s3:*` and a `NotResource`
+  list blocks every new bucket, even with a separate allow. Add the new
+  bucket (`arn:aws:s3:::<BUCKET>` and `arn:aws:s3:::<BUCKET>/*`) to the
+  `NotResource` list, then confirm with `simulate-principal-policy` that the
+  needed action is `allowed`. If the role has a SourceIp guardrail, pass
+  `aws:SourceIp` in `--context-entries`.
+
 ## Quick checklist
 
 - [ ] One role per workload, not shared across apps.
@@ -147,3 +184,5 @@ returns `implicitDeny` or `explicitDeny`.
       privilege-escalation actions.
 - [ ] IMDSv2 required, hop limit 1 (or 2 with justification).
 - [ ] `simulate-principal-policy` run and reviewed, not assumed.
+- [ ] Stack updates that touch a role go through a change set with no
+      `Replacement: True`; an SSM-resolved AMI is pinned.
